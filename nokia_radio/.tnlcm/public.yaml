@@ -2,20 +2,8 @@
 ##
 ## Component public variables
 ##
-## Variables accesible to the experimenter.
-##
-## They are contained inside 3 global variables
-## with all required info:
-##
-##   1. metadata: General information like mantainers,
-##      component dependencies and allowed platforms
-##
-##   2. input: Customizable variables for each
-##      deployment to be filled by the experimenter
-##      or the TNLCM
-##
-##   3. output: Values sent to the TNLCM callback to
-##      keep track of the TN deployments
+## Diverse information read by the TNLCM
+## to adapt its behaviour depending on the component.
 ##
 ######################################################
 
@@ -25,76 +13,70 @@
 ####################################
 metadata:
   maintainers:
-    - Jesus Macias Portela <jesus.maciasportela@telefonica.com>
     - Ana Isabel Lara García <anaisabel.laragarcia@telefonica.com>
-    - Álvaro Curto Merino <alvaro.curtomerino@telefonica.com>
-  short_description: Enables the capability of using Nokia Radio in a Trial Network.
+    - Raúl Luzón González <raul.luzongonzalez@telefonica.com>
+    - Raúl Macián Castillo <raul.maciancastillo@telefonica.com>
+  short_description: Enables routing temporarily between Nokia Airscale and a previously deployed 5G Core.
   long_description: |
-    This component enables the integration of Nokia Airscale physical equipment located at UMA with a 5G core deployed in the Trial Network.
-    It is done by enabling the necessary routing path through the use of the element called ‘Route Manager’ (already deployed in the site). 
-    The configuration exposed by this component should be synchronized with the 5G core and the UE to be used in conjunction:
+    Component to integrate the Nokia Airscale physical equipment with a 5G core already deployed inside the Trial Network.
+    It is done by enabling the necessary routing path for a limited time duration using a [6G-Sandbox route-manager-api](https://marketplace.mobilesandbox.cloud:9443/appliance/routemanager) VM expected to be already deployed in the site.
+    WARNING: This component may only work if the configurations for the related 5G Core and UE are set as follows:
     - `mcc`: "214" 
     - `mnc`: "702"
     - `apn`: "internet"
     - `tac`: 1
     - `s_nssai_sst`: 1
     - `s_nssai_sd`: "000009"
-    - `amf_ip`: "10.10.12.200"
-    - `upf_ip`: "10.10.12.201"
+    - `amf_n2_ip`: "10.10.12.200"
+    - `upf_n3_ip`: "10.10.12.201"
+    NOTE: Aditional routing configuration that is not dependent on the Trial Network may also need to be done beforehand.
     NOTE: Currently this component is only available in the site "uma".
-  hypervisors: [one]
+  hypervisors: ["any"]
+  depends_on:
+    - [open5gs_vm, open5gs_k8s, open5gcore_vm, upf_p4_sw]
+  tags:
+    - "gNB"
+    - "route_manager"
+    - "resource_manager"
+    - "networking"
   destroy_script: true
-
-####################################
-## Component input
-####################################
-
-input:
-  nokia_radio_one_oneKE:
-    description: Name of the oneKE cluster to route Nokia traffic.
-    type: "oneKE"
-    required_when: true
-  nokia_radio_one_reservation_time:
-    description: Time in minutes for the Nokia Airsale reservation
-    type: int
-    default_value: 60
-    required_when: true
-
-
-####################################
-## Component output
-####################################
-output:
-  metadata_dict: # Dictionary with multiple parameters about the nokia_radio component
-    reservation_time: input.nokia_radio_one_oneKE
-    oneKE: input.nokia_radio_one_reservation_time
-    cp_ip: site_variables.cp_ip
-    #up_ip: site_variables.up_ip
-    core_network: site_variables.core_network
-    route_manager_ip1: site_variables.route_manager_ip1
-    #route_manager_ip2: site_variables.route_manager_ip2
-    mcc: site_variables.mcc
-    mnc: site_variables.mnc
-    tac: site_variables.tac
-    s_nssai_sst: site_variables.s_nssai_sst
-    s_nssai_sd: site_variables.s_nssai_sd
-    amf_ip: site_variables.amf_ip
-    upf_ip: site_variables.upf_ip
+  resource_manager: true
 
 
 ####################################
 ## Site-specific variables
 ####################################
 site_variables:
-  cp_ip: Address of Nokia Airscale
-  # up_ip:
-  core_network: Subnetwork (CIDR) of the private subnet of the input.nokia_radio_one_oneKE. Will be autocompleted in the future
-  route_manager_ip1: First IP address of the route manager that will enable routing between Nokia Airscale and 5G Core.
-  #route_manager_ip2:
-  mcc:   # Unused, will complete other components dependencies in the future
-  mnc:   # Unused, will complete other components dependencies in the future
-  tac:   # Unused, will complete other components dependencies in the future
-  s_nssai_sst:   # Unused, will complete other components dependencies in the future
-  s_nssai_sd:    # Unused, will complete other components dependencies in the future
-  amf_ip:    # Unused, will complete other components dependencies in the future
-  upf_ip:    # Unused, will complete other components dependencies in the future
+  n2_ip: "IP address of Nokia Airscale in the Control Plane N2 interface. It will try to connect to the AMF of the 5G Core specified in `any_nokia_radio_linked_5gcore`."
+  n3_ip: "IP address of Nokia Airscale in the User Plane N3 interface. It will try to connect to the UPF of the 5G Core specified in `any_nokia_radio_linked_5gcore`."
+
+
+####################################
+## Input variables
+####################################
+input:
+  any_nokia_radio_linked_5gcore:
+    description: Name of a previously deployed 5G Core component inside the same Trial Network. The gNB will try to connect to its AMF.
+    type: "open5gs_vm or open5gs_k8s or open5gcore_vm or upf_p4_sw"
+    required_when: true
+  any_nokia_radio_start_time:
+    description: |
+      Time and date from which the route is enabled, with RFC 3339 section 5.6 format. E.g. '2024-11-08T09:12:00+00:00'.
+      If unspecified, value takes current time and date.
+    type: str
+    default_value: Current time and date
+    required_when: false
+  any_nokia_radio_duration:
+    description: Time in seconds for the Nokia Airsale reservation
+    type: int
+    default_value: 3600
+    required_when: false
+
+
+####################################
+## Generated terraform outputs
+####################################
+terraform_outputs:
+  __entity_name__component_type: "nokia_radio"
+  __entity_name__gnb_metadata:
+    linked_5gcore: input.any_nokia_radio_linked_5gcore

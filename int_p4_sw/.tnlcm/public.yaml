@@ -1,0 +1,188 @@
+######################################################
+##
+## Component public variables
+##
+## Diverse information read by the TNLCM
+## to adapt its behaviour depending on the component.
+##
+######################################################
+
+####################################
+## Component metadata
+####################################
+metadata:
+  maintainers:
+    - Rafael Manuel García Arévalo <rafagarciaa31@uma.es> 
+  short_description: P4-based In-band Network Telemetry (INT) implementation with source, transit, and sink switches plus integrated collector for real-time network monitoring.
+  long_description: |
+    The INT-P4 SW component deploys a comprehensive In-band Network Telemetry (INT) solution using P4 programming language on Ubuntu 22.04 LTS virtual machines. This component implements a complete INT pipeline consisting of source switches (that insert telemetry headers), transit switches (that add hop-by-hop metadata), and sink switches (that extract and report telemetry data) along with a dedicated collector virtual machine for data processing and visualization.
+    
+    The component leverages P4-based data plane running on BMv2 with Stratum, Python-based controllers for INT management, and includes InfluxDB and Grafana integration for telemetry data storage and visualization. All services are containerized using Docker for easy deployment and management.
+    
+    This component requires a previous "tn_bastion" component to be previously deployed and referenced in the networks configuration. The component uses custom appliances that must be previously installed in your OpenNebula site. The component is specifically designed for network monitoring and performance analysis in trial networks, supporting flexible configurations for different network topologies and telemetry requirements.
+  hypervisors: ["one"]
+  depends_on:
+    - tn_bastion
+  tags:
+    - "VM"
+    - "appliance"
+    - "monitoring"
+  appliances: ["https://marketplace.mobilesandbox.cloud:9443/appliance/Collector_INT"]
+
+
+####################################
+## Site-specific variables
+####################################
+site_variables:
+  collector_template_id: ID of the INT-P4 Collector VM template to use in your OpenNebula environment
+  collector_image_id: ID of the INT-P4 Collector VM image to use in your OpenNebula environment
+  switch_template_id: ID of the Ubuntu 22.04 LTS VM template to use in your OpenNebula environment
+  switch_image_id: ID of the Ubuntu 22.04 LTS VM image to use in your OpenNebula environment
+  harbor_token: Token to authenticate against the [Harbor registry](https://dockerhub.mobilesandbox.cloud:9443)
+
+
+####################################
+## Input variables
+####################################
+input:
+  one_int_p4_sw_cpu:
+    description: Number of CPUs for all VMs (switches and collector)
+    type: int
+    default_value: 2
+    required_when: false
+  one_int_p4_sw_memory:
+    description: Memory in MB for all VMs (switches and collector)
+    type: int
+    default_value: 4096
+    required_when: false
+  one_int_p4_sw_disk:
+    description: Disk size in MB for all VMs (switches and collector)
+    type: int
+    default_value: 25600
+    required_when: false
+  one_int_p4_sw_switches:
+    description: |
+      Configuration for INT-P4 switches. Dictionary with the following structure per switch:
+      - type: Type of switch (source, transit, sink)
+      - networks: List of networks to connect
+      - config: Switch specific configuration including:
+        - switch_id: Unique identifier (required)
+        - interfaces: List of network interfaces (required)
+          - name: Interface name (required)
+          - id: Interface ID (required)
+        - int_config: INT specific configuration (required)
+          - forward_rules: List of forwarding rules (required)
+            - dst_addr: Destination address (required)
+            - port: Port number (required)
+            - priority: Priority level (required)
+          - ingress_port: Ingress port (source switch)
+          - egress_port: Egress port (source switch)
+          - hop_metadata_len: Hop metadata length (source switch)
+          - max_hop: Maximum hop count (source switch)
+          - ins_mask: Insertion mask (source switch)
+          - egress_spec: Egress specification (sink switch)
+          - sink_reporting_port: Sink reporting port (sink switch)
+          - collector_ip: Collector IP address (sink switch)
+          - collector_port: Collector port (sink switch)
+          - dp_mac: Destination MAC address (sink switch)
+          - dp_ip: Destination IP address (sink switch)
+          - collector_mac: Collector MAC address (sink switch)
+          - rep_md_bits: Reporting metadata bits (sink switch)
+    type: dict
+    default_value: {
+      "int_p4_switch_0": {
+        "type": "source",
+        "networks": ["tn_vxlan", "vnet-1", "vnet-2"],
+        "config": {
+          "switch_id": 1,
+          "interfaces": [
+            {"name": "eth1", "id": 1},
+            {"name": "eth2", "id": 2}
+          ],
+          "int_config": {
+            "forward_rules": [
+              {"dst_addr": "02:00:0a:0b:01:01", "port": 1, "priority": 1},
+              {"dst_addr": "02:00:0a:0b:04:02", "port": 2, "priority": 1}
+            ],
+            "ingress_port": 1,
+            "egress_port": 2,
+            "hop_metadata_len": 5,
+            "max_hop": 4,
+            "ins_mask": "0xEC00"
+          }
+        }
+      },
+      "int_p4_switch_1": {
+        "type": "transit",
+        "networks": ["tn_vxlan", "vnet-2", "vnet-3"],
+        "config": {
+          "switch_id": 2,
+          "interfaces": [
+            {"name": "eth1", "id": 1},
+            {"name": "eth2", "id": 2}
+          ],
+          "int_config": {
+            "forward_rules": [
+              {"dst_addr": "02:00:0a:0b:01:01", "port": 1, "priority": 1},
+              {"dst_addr": "02:00:0a:0b:04:02", "port": 2, "priority": 1} 
+            ]
+          }
+        } 
+      },
+      "int_p4_switch_2": {
+        "type": "sink",
+        "networks": ["tn_vxlan", "vnet-3", "vnet-4", "vnet-collector"],
+        "config": {
+          "switch_id": 3,
+          "interfaces": [
+            {"name": "eth1", "id": 1},
+            {"name": "eth2", "id": 2},
+            {"name": "eth3", "id": 3}
+          ],
+          "int_config": {
+            "forward_rules": [
+              {"dst_addr": "02:00:0a:0b:01:01", "port": 1, "priority": 1},
+              {"dst_addr": "02:00:0a:0b:04:02", "port": 2, "priority": 1}
+            ],
+            "egress_spec": 2,
+            "sink_reporting_port": 3,
+            "collector_ip": "10.11.5.2",
+            "collector_port": 12345,
+            "dp_mac": "02:00:0a:0b:05:01",
+            "dp_ip": "10.11.5.1",
+            "collector_mac": "02:00:0a:0b:05:02",
+            "rep_md_bits": 0
+          } 
+        }
+      }
+    }
+    required_when: true
+  one_int_p4_sw_collector:
+    description: |
+      Configuration for INT-P4 collector. Dictionary with:
+      - networks: List of networks to connect
+      - config: Collector specific configuration
+        - collector_interfaces: Collector interface (required)
+        - collector_port: Collector port (required)
+    type: dict
+    default_value: {
+      "networks": ["tn_vxlan", "vnet-collector"],
+      "config": {
+        "collector_interfaces": "eth1",
+        "collector_port": 12345
+      }
+    }
+    required_when: true
+
+
+####################################
+## Generated terraform outputs
+####################################
+terraform_outputs:
+  __entity_name__component_type: "int_p4_sw"
+  __entity_name__int_p4_sw_metadata:
+    switch_ips:   # TODO
+    switch_ids:   # TODO
+    collector_ip: # TODO
+    collector_id: # TODO
+    bastion_ip:   # TODO

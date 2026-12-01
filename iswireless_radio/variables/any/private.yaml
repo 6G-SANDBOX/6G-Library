@@ -1,0 +1,15 @@
+######################################################
+##
+## Component private variables
+##
+## Variables required for the deployment
+## and their default value.
+## Some of them are modifiable through input variables
+##
+######################################################
+
+any_iswireless_radio_ru_du: false
+# any_iswireless_radio_linked_5gcore: null
+# any_iswireless_radio_linked_cu: null
+# any_iswireless_radio_start_time: "2025-05-30T09:12:00+00:00"
+any_iswireless_radio_duration: 10800
