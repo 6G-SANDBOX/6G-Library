@@ -64,7 +64,11 @@ input:
     type: bool
     default_value: false
     required_when: false
-
+  one_loadcore_agent_disk:
+    description: VM disk size in MiB.
+    type: int
+    default_value: 20480
+    required_when: false
 
 ####################################
 ## Generated terraform outputs
