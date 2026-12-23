@@ -41,9 +41,9 @@
             repo: 'ppa:open5gs/latest'
             state: present
 
-        - name: Install Open5GS 2.7.6~*
+        - name: Install Open5GS 2.8.0~*
           ansible.builtin.apt:
-            name: open5gs=2.7.6~*
+            name: open5gs=2.8.0~*
             state: present
           register: apt_result
           retries: 60
